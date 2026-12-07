@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
-import { submitForm } from "@/lib/formsubmit";
+import { FORM_EMAIL, submitForm } from "@/lib/formsubmit";
 
 type F = { name: string; label: string; type?: string; required?: boolean; textarea?: boolean; full?: boolean };
 
 export function SimpleForm({ subject, fields, button }: { subject: string; fields: F[]; button: string }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
   const [err, setErr] = useState<Record<string, string>>({});
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setSendFailed(false);
     const data = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
     const errs: Record<string, string> = {};
     for (const f of fields) {
@@ -25,11 +26,11 @@ export function SimpleForm({ subject, fields, button }: { subject: string; field
     try {
       const payload: Record<string, string> = {};
       fields.forEach((f) => (payload[f.label] = (data[f.name] ?? "").trim() || "-"));
-      if (data["email"]) payload["_replyto"] = data["email"];
+      if (data["email"]) payload["_replyto"] = data["email"].trim();
       await submitForm(subject, payload);
       setDone(true);
     } catch {
-      toast.error("Could not send. Please try again.");
+      setSendFailed(true);
     } finally {
       setBusy(false);
     }
@@ -52,6 +53,12 @@ export function SimpleForm({ subject, fields, button }: { subject: string; field
           {err[f.name] && <p className="mt-1 text-xs text-destructive">{err[f.name]}</p>}
         </div>
       ))}
+      {sendFailed && (
+        <p role="alert" className="text-sm text-destructive sm:col-span-2">
+          We couldn’t send your message. Please try again or email{" "}
+          <a className="underline" href={`mailto:${FORM_EMAIL}`}>{FORM_EMAIL}</a>.
+        </p>
+      )}
       <button disabled={busy} className="h-12 rounded-md bg-primary font-semibold text-primary-foreground hover:bg-navy-deep disabled:opacity-60 sm:col-span-2">{busy ? "Sending..." : button}</button>
     </form>
   );

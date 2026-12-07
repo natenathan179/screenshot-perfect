@@ -1,14 +1,45 @@
-// All site forms are delivered by FormSubmit to this inbox.
-// Replace with the business inbox; the first submission triggers a one-time activation email from FormSubmit.
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestUrl } from "@tanstack/react-start/server";
+import { z } from "zod";
+
 export const FORM_EMAIL = "sales@peptidelabs.com";
 
-export async function submitForm(subject: string, fields: Record<string, string | number>) {
-  const res = await fetch(`https://formsubmit.co/ajax/${FORM_EMAIL}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ _subject: subject, _template: "table", _captcha: "false", ...fields }),
+const submission = z.object({
+  subject: z.string().trim().min(1).max(500),
+  fields: z.record(
+    z.string().regex(/^(?:[^_].*|_replyto)$/),
+    z.union([z.string().max(50000), z.number().finite()]),
+  ),
+});
+
+const sendForm = createServerFn({ method: "POST" })
+  .inputValidator(submission)
+  .handler(async ({ data: { subject, fields } }) => {
+    const siteUrl = getRequestUrl().origin;
+    const response = await fetch(`https://formsubmit.co/ajax/${FORM_EMAIL}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", Referer: `${siteUrl}/` },
+      body: JSON.stringify({
+        ...fields,
+        _subject: subject,
+        _template: "table",
+        _captcha: "false",
+        _url: siteUrl,
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = (await response.json().catch(() => null)) as {
+      success?: unknown;
+      message?: unknown;
+    } | null;
+    const accepted = result?.success === true || result?.success === "true";
+    const needsActivation =
+      typeof result?.message === "string" && /activat|confirm your email/i.test(result.message);
+    return response.ok && accepted && !needsActivation;
   });
-  const json = (await res.json().catch(() => ({}))) as { success?: string | boolean; message?: string };
-  if (!res.ok || String(json.success) === "false") throw new Error(json.message || "Submission failed");
-  return json;
+
+export async function submitForm(subject: string, fields: Record<string, string | number>) {
+  if (!(await sendForm({ data: { subject, fields } }))) {
+    throw new Error("The email service did not accept the submission.");
+  }
 }
