@@ -3,6 +3,7 @@ import { FlaskConical, Heart, Lock, Menu, Package, Search, ShoppingCart, Truck, 
 import { useState } from "react";
 import { Logo } from "./Logo";
 import { useCart } from "@/lib/cart";
+import { FORM_EMAIL } from "@/lib/formsubmit";
 
 const NAV = [
   { to: "/", label: "Home" },
@@ -41,7 +42,7 @@ export function Header() {
           </div>
           <div className="flex w-full items-center justify-between gap-4 md:w-auto">
             <a href="tel:+19492120576" className="flex items-center gap-1.5 hover:text-primary-foreground"><Phone className="h-3.5 w-3.5" />+1 (949) 212-0576</a>
-            <a href="mailto:sales@peptidelabs.com" className="flex items-center gap-1.5 hover:text-primary-foreground"><Mail className="h-3.5 w-3.5" />sales@peptidelabs.com</a>
+            <a href={`mailto:${FORM_EMAIL}`} className="flex items-center gap-1.5 hover:text-primary-foreground"><Mail className="h-3.5 w-3.5" />{FORM_EMAIL}</a>
           </div>
         </div>
       </div>

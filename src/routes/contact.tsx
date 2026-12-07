@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { PageHero, seo } from "@/components/site/PageHero";
 import { SimpleForm } from "@/components/site/SimpleForm";
+import { FORM_EMAIL } from "@/lib/formsubmit";
 
 export const Route = createFileRoute("/contact")({
   head: () => seo("Contact PeptideLabs | Customer & Scientific Support", "Contact PeptideLabs for product questions, quotes, documentation requests and order support. We reply within one business day."),
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/contact")({
       <div className="container-x grid gap-10 py-12 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className="space-y-4">
           {[
-            [Mail, "Email", "sales@peptidelabs.com", "mailto:sales@peptidelabs.com"],
+            [Mail, "Email", FORM_EMAIL, `mailto:${FORM_EMAIL}`],
             [Phone, "Phone", "+1 (949) 212-0576", "tel:+19492120576"],
             [MessageCircle, "WhatsApp", "+1 (949) 212-0576", "https://wa.me/19492120576"],
             [Clock, "Hours", "Mon–Fri, 9:00–18:00 (GMT/EST)", ""],

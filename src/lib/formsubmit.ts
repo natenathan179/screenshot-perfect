@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-export const FORM_EMAIL = "sales@peptidelabs.com";
+export const FORM_EMAIL = "sales@premiumpeptidelabz.com";
 
 const submission = z.object({
   subject: z.string().trim().min(1).max(500),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { submitForm } from "@/lib/formsubmit";
+import { FORM_EMAIL, submitForm } from "@/lib/formsubmit";
 import { money } from "@/lib/queries";
 
 export type InquiryItem = { name: string; size: string | null; price: number; qty: number; image: string; slug: string; category?: string; purity?: string | null };
@@ -70,7 +70,7 @@ export function InquiryModal({
       setDone(true);
       onSuccess?.();
     } catch {
-      toast.error("We couldn't send your inquiry. Please try again or email sales@peptidelabs.com.");
+      toast.error(`We couldn't send your inquiry. Please try again or email ${FORM_EMAIL}.`);
     } finally {
       setBusy(false);
     }

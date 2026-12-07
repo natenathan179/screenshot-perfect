@@ -25,7 +25,7 @@ describe("form submission", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, request] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe("https://formsubmit.co/ajax/sales@peptidelabs.com");
+    expect(url).toBe("https://formsubmit.co/ajax/sales@premiumpeptidelabz.com");
     expect(request.headers.Referer).toBe("https://store.example/");
     expect(JSON.parse(request.body)).toMatchObject({
       Message: "Order question",
