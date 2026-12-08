@@ -27,6 +27,7 @@ export type Database = {
           tags: string[]
           title: string
         }
+        ComputedFields: never
         Insert: {
           author?: string
           content?: string | null
@@ -63,6 +64,7 @@ export type Database = {
           storage_path: string | null
           url: string
         }
+        ComputedFields: never
         Insert: {
           alt_text?: string | null
           created_at?: string
@@ -114,11 +116,12 @@ export type Database = {
           short_description: string | null
           size: string | null
           slug: string
-          specs: Json
+          specs: NonNullable<Json>
           storage: string | null
           subtitle: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cas_number?: string | null
           category?: string
@@ -141,7 +144,7 @@ export type Database = {
           short_description?: string | null
           size?: string | null
           slug: string
-          specs?: Json
+          specs?: NonNullable<Json>
           storage?: string | null
           subtitle?: string | null
           updated_at?: string
@@ -168,7 +171,7 @@ export type Database = {
           short_description?: string | null
           size?: string | null
           slug?: string
-          specs?: Json
+          specs?: NonNullable<Json>
           storage?: string | null
           subtitle?: string | null
           updated_at?: string
@@ -187,6 +190,7 @@ export type Database = {
           rating: number
           title: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           body: string
