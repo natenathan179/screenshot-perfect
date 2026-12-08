@@ -12,4 +12,5 @@
 - [x] Route all five form flows through validated stored submissions.
 - [x] Add an admin submissions view, newest first.
 - [x] Submit real test entries through all five flows, confirm storage, then remove only those entries.
-- [ ] Owner email notifications blocked until the sender domain is registered and verified in Lovable Emails.
+- [x] Owner email notification wired into every form (best-effort after the save).
+- [ ] Confirm a real notification arrives once notify.premiumpeptidelabz.com finishes DNS verification.

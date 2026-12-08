@@ -47,15 +47,38 @@ const saveForm = createServerFn({ method: "POST" })
     const parsedEmail = z.string().email().max(320).safeParse(email);
     if (email && !parsedEmail.success) throw new Error("Invalid reply email.");
 
+    const id = crypto.randomUUID();
+    const visitorEmail = parsedEmail.success ? parsedEmail.data : null;
     const { error } = await publicClient().from("form_submissions").insert({
+      id,
       form_type: data.kind,
       subject: data.subject,
-      visitor_email: parsedEmail.success ? parsedEmail.data : null,
+      visitor_email: visitorEmail,
       fields: data.fields,
     });
     if (error) {
       console.warn("Form submission could not be saved", { kind: data.kind, error: error.message });
       throw new Error("Submission storage unavailable.");
+    }
+
+    // The saved row is the source of truth; the owner email is best-effort and never fails the form.
+    try {
+      const { sendTemplateEmail } = await import("./email-templates/send-email");
+      await sendTemplateEmail("form-notification", FORM_EMAIL, {
+        templateData: {
+          formLabel: data.kind,
+          subject: data.subject,
+          visitorEmail: visitorEmail ?? undefined,
+          fields: data.fields,
+        },
+        idempotencyKey: `form-notification-${id}`,
+        ...(visitorEmail ? { replyTo: visitorEmail } : {}),
+      });
+    } catch (notifyError) {
+      console.warn("Owner notification email was not sent", {
+        kind: data.kind,
+        error: notifyError instanceof Error ? notifyError.message : "unknown",
+      });
     }
     return { saved: true as const };
   });
