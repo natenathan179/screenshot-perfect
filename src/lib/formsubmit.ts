@@ -1,53 +1,69 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestUrl } from "@tanstack/react-start/server";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 
 export const FORM_EMAIL = "sales@premiumpeptidelabz.com";
 
+export const FORM_KINDS = ["contact", "tracking", "quote", "checkout", "newsletter"] as const;
+export type FormKind = (typeof FORM_KINDS)[number];
+
 const submission = z.object({
+  kind: z.enum(FORM_KINDS),
   subject: z.string().trim().min(1).max(500),
-  fields: z.record(
-    z.string().regex(/^(?:[^_].*|_replyto)$/),
-    z.union([z.string().max(50000), z.number().finite()]),
-  ),
+  fields: z
+    .record(
+      z.string().trim().min(1).max(100),
+      z.union([z.string().max(50000), z.number().finite()]),
+    )
+    .refine((fields) => Object.keys(fields).length <= 30, "Too many fields"),
 });
 
-const sendForm = createServerFn({ method: "POST" })
+function publicClient() {
+  // Public values remain available on deployed workers even without runtime env configuration.
+  const url = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) throw new Error("Backend configuration missing.");
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
+          headers.delete("Authorization");
+        }
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+}
+
+const saveForm = createServerFn({ method: "POST" })
   .inputValidator(submission)
-  .handler(async ({ data: { subject, fields } }) => {
-    const siteUrl = getRequestUrl().origin;
-    const response = await fetch(`https://formsubmit.co/ajax/${FORM_EMAIL}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", Referer: `${siteUrl}/` },
-      body: JSON.stringify({
-        ...fields,
-        _subject: subject,
-        _template: "table",
-        _captcha: "false",
-        _url: siteUrl,
-      }),
-      signal: AbortSignal.timeout(15000),
-    }).catch(() => null);
-    if (!response?.ok) {
-      console.warn("FormSubmit request failed", { status: response?.status ?? "network error" });
-      return false;
+  .handler(async ({ data }) => {
+    const candidate = data.fields["_replyto"] ?? data.fields["Email"] ?? data.fields["email"];
+    const email = typeof candidate === "string" ? candidate.trim() : "";
+    const parsedEmail = z.string().email().max(320).safeParse(email);
+    if (email && !parsedEmail.success) throw new Error("Invalid reply email.");
+
+    const { error } = await publicClient().from("form_submissions").insert({
+      form_type: data.kind,
+      subject: data.subject,
+      visitor_email: parsedEmail.success ? parsedEmail.data : null,
+      fields: data.fields,
+    });
+    if (error) {
+      console.warn("Form submission could not be saved", { kind: data.kind, error: error.message });
+      throw new Error("Submission storage unavailable.");
     }
-    const result = (await response.json().catch(() => null)) as {
-      success?: unknown;
-      message?: unknown;
-    } | null;
-    const accepted = result?.success === true || result?.success === "true";
-    const needsActivation =
-      typeof result?.message === "string" && /activat|confirm your email/i.test(result.message);
-    if (!accepted || needsActivation) {
-      console.warn("FormSubmit rejected a submission", { needsActivation });
-      return false;
-    }
-    return true;
+    return { saved: true as const };
   });
 
-export async function submitForm(subject: string, fields: Record<string, string | number>) {
-  if (!(await sendForm({ data: { subject, fields } }))) {
-    throw new Error("The email service did not accept the submission.");
-  }
+export async function submitForm(
+  kind: FormKind,
+  subject: string,
+  fields: Record<string, string | number>,
+) {
+  await saveForm({ data: { kind, subject, fields } });
 }

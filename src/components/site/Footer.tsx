@@ -12,7 +12,7 @@ export function Footer() {
     if (!/^\S+@\S+\.\S+$/.test(email)) { toast.error("Enter a valid email address"); return; }
     setBusy(true);
     try {
-      await submitForm("Newsletter signup - PeptideLabs", { email });
+      await submitForm("newsletter", "Newsletter signup - PeptideLabs", { email });
       toast.success("Thanks for subscribing!");
       setEmail("");
     } catch {

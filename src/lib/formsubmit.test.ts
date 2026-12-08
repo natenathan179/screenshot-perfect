@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { submitForm } from "./formsubmit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FORM_KINDS, submitForm } from "./formsubmit";
+
+const { fromMock, insertMock } = vi.hoisted(() => ({
+  fromMock: vi.fn(),
+  insertMock: vi.fn(),
+}));
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
@@ -10,42 +15,50 @@ vi.mock("@tanstack/react-start", () => ({
   }),
 }));
 
-vi.mock("@tanstack/react-start/server", () => ({
-  getRequestUrl: () => new URL("https://store.example/contact"),
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({ from: fromMock }),
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.stubEnv("SUPABASE_URL", "https://database.example");
+  vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "public-test-key");
+  insertMock.mockResolvedValue({ error: null });
+  fromMock.mockReturnValue({ insert: insertMock });
+});
 
-describe("form submission", () => {
-  it.each([true, "true"])("forwards a confirmed submission (%s)", async (success) => {
-    const fetchMock = vi.fn().mockResolvedValue(Response.json({ success }));
-    vi.stubGlobal("fetch", fetchMock);
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
-    await submitForm("Contact form", { Message: "Order question", _replyto: "visitor@example.com" });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, request] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe("https://formsubmit.co/ajax/sales@premiumpeptidelabz.com");
-    expect(request.headers.Referer).toBe("https://store.example/");
-    expect(JSON.parse(request.body)).toMatchObject({
-      Message: "Order question",
+describe("form submission storage", () => {
+  it.each(FORM_KINDS)("stores a validated %s submission", async (kind) => {
+    await submitForm(kind, `${kind} test`, {
+      Message: "Website test",
       _replyto: "visitor@example.com",
-      _subject: "Contact form",
-      _url: "https://store.example",
+    });
+
+    expect(fromMock).toHaveBeenCalledWith("form_submissions");
+    expect(insertMock).toHaveBeenCalledWith({
+      form_type: kind,
+      subject: `${kind} test`,
+      visitor_email: "visitor@example.com",
+      fields: { Message: "Website test", _replyto: "visitor@example.com" },
     });
   });
 
-  it.each([
-    ["an explicit failure", () => Response.json({ success: "false" })],
-    ["a pending activation", () => Response.json({ success: "true", message: "This form needs activation." })],
-    ["an unconfirmed response", () => Response.json({})],
-    ["a non-JSON response", () => new Response("<html>Unavailable</html>")],
-    ["an HTTP error", () => Response.json({ success: true }, { status: 503 })],
-  ] as const)("fails on %s", async (_description, response) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response()));
+  it("rejects an invalid reply address before storing", async () => {
+    await expect(
+      submitForm("contact", "Contact test", { Message: "Hello", _replyto: "not-an-email" }),
+    ).rejects.toThrow("Invalid reply email.");
+    expect(insertMock).not.toHaveBeenCalled();
+  });
 
-    await expect(submitForm("Contact form", { Message: "Order question" })).rejects.toThrow(
-      "The email service did not accept the submission.",
+  it("reports a storage failure instead of showing success", async () => {
+    insertMock.mockResolvedValue({ error: { message: "database unavailable" } });
+
+    await expect(submitForm("contact", "Contact test", { Message: "Hello" })).rejects.toThrow(
+      "Submission storage unavailable.",
     );
   });
 });

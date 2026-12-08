@@ -5,3 +5,11 @@
 - [x] Keep controlled substances informational only, without cart or quote actions.
 - [x] Verify imported counts, galleries, and catalogue browsing.
 - [ ] Prices are placeholders (source site blocks scraping) — owner to set real prices in admin.
+
+# Reliable visitor forms
+- [x] Reproduce the contact-form delivery failure and identify the external outage.
+- [x] Add private storage for contact, tracking, quote, checkout, and newsletter submissions.
+- [x] Route all five form flows through validated stored submissions.
+- [x] Add an admin submissions view, newest first.
+- [x] Submit real test entries through all five flows, confirm storage, then remove only those entries.
+- [ ] Owner email notifications blocked until the sender domain is registered and verified in Lovable Emails.

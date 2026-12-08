@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { FORM_EMAIL, submitForm } from "@/lib/formsubmit";
+import { FORM_EMAIL, submitForm, type FormKind } from "@/lib/formsubmit";
 
 type F = { name: string; label: string; type?: string; required?: boolean; textarea?: boolean; full?: boolean };
 
-export function SimpleForm({ subject, fields, button }: { subject: string; fields: F[]; button: string }) {
+export function SimpleForm({ kind, subject, fields, button }: { kind: FormKind; subject: string; fields: F[]; button: string }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
@@ -27,7 +27,7 @@ export function SimpleForm({ subject, fields, button }: { subject: string; field
       const payload: Record<string, string> = {};
       fields.forEach((f) => (payload[f.label] = (data[f.name] ?? "").trim() || "-"));
       if (data["email"]) payload["_replyto"] = data["email"].trim();
-      await submitForm(subject, payload);
+      await submitForm(kind, subject, payload);
       setDone(true);
     } catch {
       setSendFailed(true);

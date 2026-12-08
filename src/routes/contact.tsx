@@ -30,6 +30,7 @@ export const Route = createFileRoute("/contact")({
         <div className="rounded-xl border border-border p-6 md:p-8">
           <h2 className="mb-5 text-2xl font-extrabold text-navy">Send a message</h2>
           <SimpleForm
+            kind="contact"
             subject="Contact form - PeptideLabs"
             button="Send message"
             fields={[

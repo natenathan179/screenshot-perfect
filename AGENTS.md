@@ -11,4 +11,4 @@
 
 - Public catalogue reads (products, posts, reviews) go through server functions in src/lib/catalog.functions.ts with a publishable client, so pages SSR for SEO; admin writes use the browser client under RLS restricted by public.user_roles and public.has_role. The first registered account is bootstrapped as admin; later accounts need an explicitly assigned admin role.
 - Uploaded media lives in the private "media" bucket and is referenced by long-lived signed URLs stored on the row, because the workspace blocks public buckets.
-- All site forms (inquiry, cart checkout, contact, tracking, newsletter) post to FormSubmit via src/lib/formsubmit.ts; there is no online payment.
+- All site forms (inquiry, cart checkout, contact, tracking, newsletter) validate and save through src/lib/formsubmit.ts into public.form_submissions, readable only by admins; there is no online payment. Owner email requires a verified Lovable Email domain.

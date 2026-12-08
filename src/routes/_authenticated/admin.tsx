@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileText, LayoutDashboard, LogOut, Package, Star } from "lucide-react";
+import { ExternalLink, FileText, Inbox, LayoutDashboard, LogOut, Package, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/site/Logo";
 
@@ -24,6 +24,7 @@ function AdminLayout() {
     { to: "/admin/products", label: "Products", icon: Package },
     { to: "/admin/posts", label: "Blog posts", icon: FileText },
     { to: "/admin/reviews", label: "Reviews", icon: Star },
+    { to: "/admin/submissions", label: "Submissions", icon: Inbox },
   ] as const;
   return (
     <div className="min-h-screen bg-muted md:grid md:grid-cols-[16rem_minmax(0,1fr)]">

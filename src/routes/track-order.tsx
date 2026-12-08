@@ -9,6 +9,7 @@ export const Route = createFileRoute("/track-order")({
       <PageHero title="Track Your Order" subtitle="Enter your order reference and the email used for your inquiry. We'll send you the latest status and courier tracking link." />
       <div className="container-x max-w-3xl py-12">
         <SimpleForm
+          kind="tracking"
           subject="Order tracking request - PeptideLabs"
           button="Request tracking update"
           fields={[

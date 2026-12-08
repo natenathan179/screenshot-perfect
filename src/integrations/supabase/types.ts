@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      form_submissions: {
+        Row: {
+          created_at: string
+          fields: NonNullable<Json>
+          form_type: string
+          id: string
+          subject: string
+          visitor_email: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fields?: NonNullable<Json>
+          form_type: string
+          id?: string
+          subject: string
+          visitor_email?: string | null
+        }
+        Update: {
+          created_at?: string
+          fields?: NonNullable<Json>
+          form_type?: string
+          id?: string
+          subject?: string
+          visitor_email?: string | null
+        }
+        Relationships: []
+      }
       posts: {
         Row: {
           author: string

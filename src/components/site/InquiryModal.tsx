@@ -55,7 +55,7 @@ export function InquiryModal({
     try {
       const lines = items.map((i, n) => `${n + 1}. ${i.name} (${i.size ?? "-"}) x ${getQty(i)} @ ${money(i.price)} = ${money(i.price * getQty(i))}`).join("\n");
       const d = parsed.data;
-      await submitForm(mode === "checkout" ? `Order inquiry from ${d.name} - PeptideLabs` : `Quote request: ${items[0]?.name} - PeptideLabs`, {
+      await submitForm(mode, mode === "checkout" ? `Order inquiry from ${d.name} - PeptideLabs` : `Quote request: ${items[0]?.name} - PeptideLabs`, {
         "Inquiry type": mode === "checkout" ? "Cart checkout" : "Product quote",
         Name: d.name,
         Email: d.email,
