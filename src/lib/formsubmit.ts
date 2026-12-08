@@ -27,7 +27,11 @@ const sendForm = createServerFn({ method: "POST" })
         _url: siteUrl,
       }),
       signal: AbortSignal.timeout(15000),
-    });
+    }).catch(() => null);
+    if (!response?.ok) {
+      console.warn("FormSubmit request failed", { status: response?.status ?? "network error" });
+      return false;
+    }
     const result = (await response.json().catch(() => null)) as {
       success?: unknown;
       message?: unknown;
@@ -35,7 +39,11 @@ const sendForm = createServerFn({ method: "POST" })
     const accepted = result?.success === true || result?.success === "true";
     const needsActivation =
       typeof result?.message === "string" && /activat|confirm your email/i.test(result.message);
-    return response.ok && accepted && !needsActivation;
+    if (!accepted || needsActivation) {
+      console.warn("FormSubmit rejected a submission", { needsActivation });
+      return false;
+    }
+    return true;
   });
 
 export async function submitForm(subject: string, fields: Record<string, string | number>) {

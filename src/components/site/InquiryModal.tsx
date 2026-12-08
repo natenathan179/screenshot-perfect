@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { z } from "zod";
-import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FORM_EMAIL, submitForm } from "@/lib/formsubmit";
@@ -35,11 +34,13 @@ export function InquiryModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
   const getQty = (i: InquiryItem) => qtys[i.slug] ?? i.qty;
   const total = items.reduce((s, i) => s + i.price * getQty(i), 0);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setSendFailed(false);
     const fd = new FormData(e.currentTarget);
     const raw = Object.fromEntries(fd.entries()) as Record<string, string>;
     const parsed = schema.safeParse({ ...raw, confirm: raw["confirm"] === "on" });
@@ -70,7 +71,7 @@ export function InquiryModal({
       setDone(true);
       onSuccess?.();
     } catch {
-      toast.error(`We couldn't send your inquiry. Please try again or email ${FORM_EMAIL}.`);
+      setSendFailed(true);
     } finally {
       setBusy(false);
     }
@@ -84,6 +85,7 @@ export function InquiryModal({
       open={open}
       onOpenChange={(o) => {
         onOpenChange(o);
+        if (!o) setSendFailed(false);
         if (!o) setTimeout(() => setDone(false), 300);
       }}
     >
@@ -131,6 +133,12 @@ export function InquiryModal({
                 I confirm these products are for laboratory research use only and that I am legally permitted to purchase them in my jurisdiction.
               </label>
               <div className="sm:col-span-2"><Err k="confirm" /></div>
+              {sendFailed && (
+                <p role="alert" className="text-sm text-destructive sm:col-span-2">
+                  We couldn’t send your inquiry. Your details are still here. Please try again or email{" "}
+                  <a className="underline" href={`mailto:${FORM_EMAIL}`}>{FORM_EMAIL}</a>.
+                </p>
+              )}
               <button disabled={busy} className="h-11 rounded-md bg-primary font-semibold text-primary-foreground hover:bg-navy-deep disabled:opacity-60 sm:col-span-2">
                 {busy ? "Sending..." : mode === "checkout" ? "Submit order inquiry" : "Send quote request"}
               </button>
