@@ -5,10 +5,6 @@ import type { Database } from "@/integrations/supabase/types";
 
 export const FORM_EMAIL = "sales@premiumpeptidelabz.com";
 
-// Stable address of this project when published on Lovable; it relays owner emails for externally hosted copies.
-const NOTIFY_RELAY_URL =
-  "https://project--88f292ef-1f63-478f-ab98-7605a1f94368.lovable.app/api/public/notify-submission";
-
 export const FORM_KINDS = ["contact", "tracking", "quote", "checkout", "newsletter"] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
 
@@ -71,13 +67,7 @@ const saveForm = createServerFn({ method: "POST" })
       if (canNotifyHere()) {
         await notifySubmission(id);
       } else {
-        // Hosted outside Lovable (no email credentials): hand the saved row's id to the Lovable-hosted relay.
-        const response = await fetch(NOTIFY_RELAY_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id }),
-        });
-        if (!response.ok) throw new Error(`relay status ${response.status}`);
+        console.warn("Owner email notification is missing server configuration");
       }
     } catch (notifyError) {
       console.warn("Owner notification email was not sent", {

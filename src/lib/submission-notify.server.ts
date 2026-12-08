@@ -1,9 +1,11 @@
 // Emails the owner a copy of one stored form submission. Server-only.
 import { FORM_EMAIL } from "./formsubmit";
 
-/** True when this runtime holds the credentials needed to send (Lovable hosting, not the Cloudflare copy). */
 export function canNotifyHere() {
-  return Boolean(process.env["LOVABLE_API_KEY"] && process.env["SUPABASE_SERVICE_ROLE_KEY"]);
+  return Boolean(
+    process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"] &&
+      ((process.env["RESEND_API_KEY"] && process.env["FORM_EMAIL_FROM"]) || process.env["LOVABLE_API_KEY"]),
+  );
 }
 
 /**
@@ -23,6 +25,33 @@ export async function notifySubmission(id: string): Promise<boolean> {
   if (error || !row) return false;
 
   try {
+    const apiKey = process.env["RESEND_API_KEY"];
+    const from = process.env["FORM_EMAIL_FROM"];
+    if (apiKey && from) {
+      const fields = Object.entries(row.fields ?? {})
+        .filter(([label]) => label !== "_replyto")
+        .map(([label, value]) => `${label}: ${value}`);
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `form-notification-${row.id}`,
+        },
+        body: JSON.stringify({
+          from,
+          to: [FORM_EMAIL],
+          subject: row.subject,
+          text: [`Form: ${row.form_type}`, ...fields].join("\n\n"),
+          ...(row.visitor_email ? { reply_to: row.visitor_email } : {}),
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && typeof result?.id === "string" && result.id) return true;
+      throw new Error(`Resend HTTP ${response.status}`);
+    }
+
     const { sendTemplateEmail } = await import("./email-templates/send-email");
     const result = await sendTemplateEmail("form-notification", FORM_EMAIL, {
       templateData: {

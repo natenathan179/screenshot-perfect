@@ -28,6 +28,8 @@ beforeEach(() => {
   sendMock.mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", sendMock);
   vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("RESEND_API_KEY", "");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
   fromMock.mockReturnValue({ insert: insertMock });
 });
 
@@ -69,21 +71,11 @@ describe("form submission storage", () => {
     );
   });
 
-  it("hands exactly the saved submission to the email relay when hosted without email credentials", async () => {
+  it("saves the submission without calling an external relay when email is unconfigured", async () => {
     await submitForm("contact", "Contact test", { Message: "Hello", _replyto: "visitor@example.com" });
 
-    const savedId = insertMock.mock.calls[0]![0].id;
-    expect(sendMock).toHaveBeenCalledTimes(1);
-    const [url, init] = sendMock.mock.calls[0]!;
-    expect(url).toMatch(/\/api\/public\/notify-submission$/);
-    expect(JSON.parse(init.body)).toEqual({ id: savedId });
-  });
-
-  it("still saves the submission when the owner email cannot be sent", async () => {
-    sendMock.mockRejectedValue(new Error("domain_not_verified"));
-
-    await expect(submitForm("contact", "Contact test", { Message: "Hello" })).resolves.toBeUndefined();
     expect(insertMock).toHaveBeenCalledTimes(1);
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("does not email the owner when the submission was not saved", async () => {

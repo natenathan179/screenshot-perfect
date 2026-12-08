@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-// Called by the externally hosted copy of the site, which cannot send email itself.
-// Safe to leave public: it only emails the owner about a submission stored in the last few minutes, once.
+// Allows a notification to be retried for a recent submission using its row ID.
 const body = z.object({ id: z.string().uuid() });
 
 export const Route = createFileRoute("/api/public/notify-submission")({
