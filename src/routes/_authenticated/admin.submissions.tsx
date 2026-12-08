@@ -41,7 +41,7 @@ function Submissions() {
         </button>
       </div>
       <p className="mt-3 rounded-lg bg-ice px-4 py-3 text-sm text-charcoal">
-        Every submission is saved here, even while owner email notifications are unavailable.
+        Every submission is saved here, whether or not the email copy reached your inbox.
       </p>
       {isLoading ? <p className="mt-8 text-muted-foreground">Loading submissions…</p> : null}
       {error ? <p role="alert" className="mt-8 text-destructive">Could not load submissions. Please refresh and try again.</p> : null}

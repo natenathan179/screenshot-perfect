@@ -7,7 +7,6 @@ const { fromMock, insertMock, sendMock } = vi.hoisted(() => ({
   sendMock: vi.fn(),
 }));
 
-vi.mock("./email-templates/send-email", () => ({ sendTemplateEmail: sendMock }));
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
@@ -26,13 +25,16 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://database.example");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "public-test-key");
   insertMock.mockResolvedValue({ error: null });
-  sendMock.mockResolvedValue({ sent: true });
+  sendMock.mockResolvedValue({ ok: true });
+  vi.stubGlobal("fetch", sendMock);
+  vi.stubEnv("LOVABLE_API_KEY", "");
   fromMock.mockReturnValue({ insert: insertMock });
 });
 
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("form submission storage", () => {
@@ -67,15 +69,14 @@ describe("form submission storage", () => {
     );
   });
 
-  it("emails each saved submission to the owner inbox with the visitor as reply-to", async () => {
+  it("hands exactly the saved submission to the email relay when hosted without email credentials", async () => {
     await submitForm("contact", "Contact test", { Message: "Hello", _replyto: "visitor@example.com" });
 
+    const savedId = insertMock.mock.calls[0]![0].id;
     expect(sendMock).toHaveBeenCalledTimes(1);
-    expect(sendMock).toHaveBeenCalledWith(
-      "form-notification",
-      "sales@premiumpeptidelabz.com",
-      expect.objectContaining({ replyTo: "visitor@example.com" }),
-    );
+    const [url, init] = sendMock.mock.calls[0]!;
+    expect(url).toMatch(/\/api\/public\/notify-submission$/);
+    expect(JSON.parse(init.body)).toEqual({ id: savedId });
   });
 
   it("still saves the submission when the owner email cannot be sent", async () => {

@@ -13,4 +13,6 @@
 - [x] Add an admin submissions view, newest first.
 - [x] Submit real test entries through all five flows, confirm storage, then remove only those entries.
 - [x] Owner email notification wired into every form (best-effort after the save).
-- [ ] Confirm a real notification arrives once notify.premiumpeptidelabz.com finishes DNS verification.
+- [x] Sender domain active; test notification sent to the owner inbox from the preview.
+- [x] Email relay route added for the Cloudflare-hosted site.
+- [ ] Relay only answers once this project is published on Lovable (owner's decision); then test a message from the live Cloudflare site.
