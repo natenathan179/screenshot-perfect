@@ -20,6 +20,7 @@ export type Database = {
           fields: NonNullable<Json>
           form_type: string
           id: string
+          notified_at: string | null
           subject: string
           visitor_email: string | null
         }
@@ -29,6 +30,7 @@ export type Database = {
           fields?: NonNullable<Json>
           form_type: string
           id?: string
+          notified_at?: string | null
           subject: string
           visitor_email?: string | null
         }
@@ -37,6 +39,7 @@ export type Database = {
           fields?: NonNullable<Json>
           form_type?: string
           id?: string
+          notified_at?: string | null
           subject?: string
           visitor_email?: string | null
         }
