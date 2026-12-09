@@ -78,6 +78,29 @@ describe("form submission storage", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
+  it("emails the saved submission to the owner through the Cloudflare email binding", async () => {
+    const cfSend = vi.fn().mockResolvedValue({ messageId: "m1" });
+    vi.stubGlobal("__env__", { FORM_EMAIL: { send: cfSend } });
+
+    await submitForm("quote", "Quote test", { Name: "Ada", Message: "Hello", _replyto: "visitor@example.com" });
+
+    expect(insertMock).toHaveBeenCalledTimes(1);
+    expect(cfSend).toHaveBeenCalledWith({
+      from: { name: "Premium Peptide Labz Website", email: "forms@notify.premiumpeptidelabz.com" },
+      to: "sales@premiumpeptidelabz.com",
+      subject: "Quote test",
+      text: "Form: quote\n\nName: Ada\n\nMessage: Hello",
+      replyTo: "visitor@example.com",
+    });
+  });
+
+  it("still shows success when the Cloudflare email cannot be sent", async () => {
+    vi.stubGlobal("__env__", { FORM_EMAIL: { send: vi.fn().mockRejectedValue(new Error("not verified")) } });
+
+    await expect(submitForm("contact", "Contact test", { Message: "Hello" })).resolves.toBeUndefined();
+    expect(insertMock).toHaveBeenCalledTimes(1);
+  });
+
   it("does not email the owner when the submission was not saved", async () => {
     insertMock.mockResolvedValue({ error: { message: "database unavailable" } });
 

@@ -63,9 +63,13 @@ const saveForm = createServerFn({ method: "POST" })
 
     // The saved row is the source of truth; the owner email is best-effort and never fails the form.
     try {
-      const { canNotifyHere, notifySubmission } = await import("./submission-notify.server");
+      const { canNotifyHere, notifySubmission, canEmailFromCloudflare, emailViaCloudflare } = await import(
+        "./submission-notify.server"
+      );
       if (canNotifyHere()) {
         await notifySubmission(id);
+      } else if (canEmailFromCloudflare()) {
+        await emailViaCloudflare({ kind: data.kind, subject: data.subject, visitorEmail, fields: data.fields });
       } else {
         console.warn("Owner email notification is missing server configuration");
       }

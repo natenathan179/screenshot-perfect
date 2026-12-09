@@ -1,0 +1,9 @@
+{
+  "name": "screenshot-perfect",
+  "send_email": [
+    {
+      "name": "FORM_EMAIL",
+      "allowed_sender_addresses": ["forms@notify.premiumpeptidelabz.com"]
+    }
+  ]
+}

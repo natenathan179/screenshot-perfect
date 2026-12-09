@@ -1,6 +1,56 @@
 // Emails the owner a copy of one stored form submission. Server-only.
 import { FORM_EMAIL } from "./formsubmit";
 
+// Sender on the subdomain enabled for Cloudflare Email Sending; the root domain's Hostinger mailbox is untouched.
+const CLOUDFLARE_SENDER = { name: "Premium Peptide Labz Website", email: "forms@notify.premiumpeptidelabz.com" };
+
+type CloudflareEmailBinding = {
+  send(message: {
+    from: { name: string; email: string };
+    to: string;
+    subject: string;
+    text: string;
+    replyTo?: string;
+  }): Promise<{ messageId: string }>;
+};
+
+/** The Worker's `FORM_EMAIL` send_email binding (see wrangler.json), present only on the Cloudflare-hosted site. */
+function cloudflareEmail(): CloudflareEmailBinding | undefined {
+  const binding = (globalThis as { __env__?: Record<string, unknown> }).__env__?.["FORM_EMAIL"];
+  return binding && typeof (binding as CloudflareEmailBinding).send === "function"
+    ? (binding as CloudflareEmailBinding)
+    : undefined;
+}
+
+export function canEmailFromCloudflare() {
+  return Boolean(cloudflareEmail());
+}
+
+function plainText(formType: string, fields: Record<string, unknown>) {
+  const lines = Object.entries(fields)
+    .filter(([label]) => label !== "_replyto")
+    .map(([label, value]) => `${label}: ${String(value)}`);
+  return [`Form: ${formType}`, ...lines].join("\n\n");
+}
+
+/** Emails a just-saved submission to the fixed owner address through Cloudflare Email Sending. */
+export async function emailViaCloudflare(submission: {
+  kind: string;
+  subject: string;
+  visitorEmail: string | null;
+  fields: Record<string, unknown>;
+}) {
+  const binding = cloudflareEmail();
+  if (!binding) throw new Error("Cloudflare email binding missing");
+  await binding.send({
+    from: CLOUDFLARE_SENDER,
+    to: FORM_EMAIL,
+    subject: submission.subject,
+    text: plainText(submission.kind, submission.fields),
+    ...(submission.visitorEmail ? { replyTo: submission.visitorEmail } : {}),
+  });
+}
+
 export function canNotifyHere() {
   return Boolean(
     process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"] &&
@@ -28,9 +78,6 @@ export async function notifySubmission(id: string): Promise<boolean> {
     const apiKey = process.env["RESEND_API_KEY"];
     const from = process.env["FORM_EMAIL_FROM"];
     if (apiKey && from) {
-      const fields = Object.entries(row.fields ?? {})
-        .filter(([label]) => label !== "_replyto")
-        .map(([label, value]) => `${label}: ${value}`);
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -42,7 +89,7 @@ export async function notifySubmission(id: string): Promise<boolean> {
           from,
           to: [FORM_EMAIL],
           subject: row.subject,
-          text: [`Form: ${row.form_type}`, ...fields].join("\n\n"),
+          text: plainText(row.form_type, (row.fields ?? {}) as Record<string, unknown>),
           ...(row.visitor_email ? { reply_to: row.visitor_email } : {}),
         }),
         signal: AbortSignal.timeout(12000),
