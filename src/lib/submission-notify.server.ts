@@ -26,6 +26,49 @@ export function canEmailFromCloudflare() {
   return Boolean(cloudflareEmail());
 }
 
+/** Runtime setting from the Worker env (secrets) or process.env. */
+function setting(name: string): string | undefined {
+  const fromWorker = (globalThis as { __env__?: Record<string, unknown> }).__env__?.[name];
+  const value = typeof fromWorker === "string" ? fromWorker : process.env[name];
+  return value?.trim() || undefined;
+}
+
+/** True when the owner's own mailbox password is set, so the site can send through Hostinger SMTP. */
+export function canEmailViaSmtp() {
+  return Boolean(setting("SMTP_PASSWORD"));
+}
+
+/** Emails a just-saved submission through the owner's Hostinger mailbox (sales@ sends to itself). */
+export async function emailViaSmtp(submission: {
+  kind: string;
+  subject: string;
+  visitorEmail: string | null;
+  fields: Record<string, unknown>;
+}) {
+  const password = setting("SMTP_PASSWORD");
+  if (!password) throw new Error("SMTP password missing");
+  const username = setting("SMTP_USER") ?? FORM_EMAIL;
+  const { WorkerMailer } = await import("worker-mailer");
+  const mailer = await WorkerMailer.connect({
+    credentials: { username, password },
+    authType: ["plain", "login"],
+    host: setting("SMTP_HOST") ?? "smtp.hostinger.com",
+    port: 465,
+    secure: true,
+  });
+  try {
+    await mailer.send({
+      from: { name: "Premium Peptide Labz Website", email: username },
+      to: { name: "Premium Peptide Labz", email: FORM_EMAIL },
+      subject: submission.subject,
+      text: plainText(submission.kind, submission.fields),
+      ...(submission.visitorEmail ? { reply: submission.visitorEmail } : {}),
+    });
+  } finally {
+    await mailer.close().catch(() => {});
+  }
+}
+
 function plainText(formType: string, fields: Record<string, unknown>) {
   const lines = Object.entries(fields)
     .filter(([label]) => label !== "_replyto")

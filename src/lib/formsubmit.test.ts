@@ -17,6 +17,16 @@ vi.mock("@tanstack/react-start", () => ({
   }),
 }));
 
+const { mailerConnect, mailerSend } = vi.hoisted(() => {
+  const mailerSend = vi.fn().mockResolvedValue(undefined);
+  return {
+    mailerSend,
+    mailerConnect: vi.fn().mockResolvedValue({ send: mailerSend, close: vi.fn().mockResolvedValue(undefined) }),
+  };
+});
+
+vi.mock("worker-mailer", () => ({ WorkerMailer: { connect: mailerConnect } }));
+
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ from: fromMock }),
 }));
@@ -30,6 +40,7 @@ beforeEach(() => {
   vi.stubEnv("LOVABLE_API_KEY", "");
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+  vi.stubEnv("SMTP_PASSWORD", "");
   fromMock.mockReturnValue({ insert: insertMock });
 });
 
@@ -92,6 +103,29 @@ describe("form submission storage", () => {
       text: "Form: quote\n\nName: Ada\n\nMessage: Hello",
       replyTo: "visitor@example.com",
     });
+  });
+
+  it("emails the saved submission through the owner's Hostinger mailbox when its password is set", async () => {
+    vi.stubEnv("SMTP_PASSWORD", "mailbox-secret");
+
+    await submitForm("contact", "Contact test", { Message: "Hello", _replyto: "visitor@example.com" });
+
+    expect(mailerConnect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentials: { username: "sales@premiumpeptidelabz.com", password: "mailbox-secret" },
+        host: "smtp.hostinger.com",
+        port: 465,
+        secure: true,
+      }),
+    );
+    expect(mailerSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: { name: "Premium Peptide Labz", email: "sales@premiumpeptidelabz.com" },
+        subject: "Contact test",
+        text: "Form: contact\n\nMessage: Hello",
+        reply: "visitor@example.com",
+      }),
+    );
   });
 
   it("still shows success when the Cloudflare email cannot be sent", async () => {
