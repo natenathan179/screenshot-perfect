@@ -62,31 +62,54 @@ const saveForm = createServerFn({ method: "POST" })
     }
 
     // The saved row is the source of truth; the owner email is best-effort and never fails the form.
+    let emailed = false;
     try {
-      const notify = await import("./submission-notify.server");
-      const message = { kind: data.kind, subject: data.subject, visitorEmail, fields: data.fields };
-      if (notify.canNotifyHere()) {
-        await notify.notifySubmission(id);
-      } else if (notify.canEmailViaSmtp()) {
-        await notify.emailViaSmtp(message);
-      } else if (notify.canEmailFromCloudflare()) {
-        await notify.emailViaCloudflare(message);
-      } else {
-        console.warn("Owner email notification is missing server configuration");
-      }
+      const { canNotifyHere, notifySubmission } = await import("./submission-notify.server");
+      if (canNotifyHere()) emailed = await notifySubmission(id);
     } catch (notifyError) {
       console.warn("Owner notification email was not sent", {
         kind: data.kind,
         error: notifyError instanceof Error ? notifyError.message : "unknown",
       });
     }
-    return { saved: true as const };
+    return { saved: true as const, emailed };
   });
+
+// Web3Forms access key for FORM_EMAIL. Public by design: it can only send to the inbox it was created for.
+const WEB3FORMS_ACCESS_KEY = "5748b9c0-fab7-4eec-b8bc-b08da2c185f9";
+
+/**
+ * Emails the owner a copy of a saved submission from the visitor's browser through Web3Forms.
+ * The live Cloudflare Worker cannot send email itself, so this is how the sales inbox is notified.
+ */
+async function emailOwnerFromBrowser(kind: FormKind, subject: string, fields: Record<string, string | number>) {
+  const { _replyto: replyTo, ...visible } = fields;
+  const response = await fetch("https://api.web3forms.com/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      access_key: WEB3FORMS_ACCESS_KEY,
+      subject,
+      from_name: "Premium Peptide Labz Website",
+      ...(replyTo ? { replyto: String(replyTo) } : {}),
+      Form: kind,
+      ...visible,
+    }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) throw new Error(`Web3Forms HTTP ${response.status}`);
+}
 
 export async function submitForm(
   kind: FormKind,
   subject: string,
   fields: Record<string, string | number>,
 ) {
-  await saveForm({ data: { kind, subject, fields } });
+  const result = await saveForm({ data: { kind, subject, fields } });
+  if (result.emailed) return;
+  try {
+    await emailOwnerFromBrowser(kind, subject, fields);
+  } catch (error) {
+    console.warn("Owner email could not be sent; the submission is saved in the admin inbox", error);
+  }
 }

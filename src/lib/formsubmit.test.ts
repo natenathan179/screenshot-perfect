@@ -17,16 +17,6 @@ vi.mock("@tanstack/react-start", () => ({
   }),
 }));
 
-const { mailerConnect, mailerSend } = vi.hoisted(() => {
-  const mailerSend = vi.fn().mockResolvedValue(undefined);
-  return {
-    mailerSend,
-    mailerConnect: vi.fn().mockResolvedValue({ send: mailerSend, close: vi.fn().mockResolvedValue(undefined) }),
-  };
-});
-
-vi.mock("worker-mailer", () => ({ WorkerMailer: { connect: mailerConnect } }));
-
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ from: fromMock }),
 }));
@@ -40,7 +30,6 @@ beforeEach(() => {
   vi.stubEnv("LOVABLE_API_KEY", "");
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
-  vi.stubEnv("SMTP_PASSWORD", "");
   fromMock.mockReturnValue({ insert: insertMock });
 });
 
@@ -82,54 +71,28 @@ describe("form submission storage", () => {
     );
   });
 
-  it("saves the submission without calling an external relay when email is unconfigured", async () => {
-    await submitForm("contact", "Contact test", { Message: "Hello", _replyto: "visitor@example.com" });
-
-    expect(insertMock).toHaveBeenCalledTimes(1);
-    expect(sendMock).not.toHaveBeenCalled();
-  });
-
-  it("emails the saved submission to the owner through the Cloudflare email binding", async () => {
-    const cfSend = vi.fn().mockResolvedValue({ messageId: "m1" });
-    vi.stubGlobal("__env__", { FORM_EMAIL: { send: cfSend } });
+  it("emails the saved submission to the owner through Web3Forms", async () => {
+    sendMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
 
     await submitForm("quote", "Quote test", { Name: "Ada", Message: "Hello", _replyto: "visitor@example.com" });
 
     expect(insertMock).toHaveBeenCalledTimes(1);
-    expect(cfSend).toHaveBeenCalledWith({
-      from: { name: "Premium Peptide Labz Website", email: "forms@notify.premiumpeptidelabz.com" },
-      to: "sales@premiumpeptidelabz.com",
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    const [url, init] = sendMock.mock.calls[0]!;
+    expect(url).toBe("https://api.web3forms.com/submit");
+    expect(JSON.parse(init.body)).toEqual({
+      access_key: "5748b9c0-fab7-4eec-b8bc-b08da2c185f9",
       subject: "Quote test",
-      text: "Form: quote\n\nName: Ada\n\nMessage: Hello",
-      replyTo: "visitor@example.com",
+      from_name: "Premium Peptide Labz Website",
+      replyto: "visitor@example.com",
+      Form: "quote",
+      Name: "Ada",
+      Message: "Hello",
     });
   });
 
-  it("emails the saved submission through the owner's Hostinger mailbox when its password is set", async () => {
-    vi.stubEnv("SMTP_PASSWORD", "mailbox-secret");
-
-    await submitForm("contact", "Contact test", { Message: "Hello", _replyto: "visitor@example.com" });
-
-    expect(mailerConnect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        credentials: { username: "sales@premiumpeptidelabz.com", password: "mailbox-secret" },
-        host: "smtp.hostinger.com",
-        port: 465,
-        secure: true,
-      }),
-    );
-    expect(mailerSend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: { name: "Premium Peptide Labz", email: "sales@premiumpeptidelabz.com" },
-        subject: "Contact test",
-        text: "Form: contact\n\nMessage: Hello",
-        reply: "visitor@example.com",
-      }),
-    );
-  });
-
-  it("still shows success when the Cloudflare email cannot be sent", async () => {
-    vi.stubGlobal("__env__", { FORM_EMAIL: { send: vi.fn().mockRejectedValue(new Error("not verified")) } });
+  it("still shows success when the owner email cannot be sent", async () => {
+    sendMock.mockRejectedValue(new Error("network down"));
 
     await expect(submitForm("contact", "Contact test", { Message: "Hello" })).resolves.toBeUndefined();
     expect(insertMock).toHaveBeenCalledTimes(1);
