@@ -23,10 +23,6 @@ npm i
 npm run dev
 ```
 
-## Cloudflare form email
+## Website form email
 
-The Worker stores form entries in the admin Submissions inbox and sends notifications to `sales@premiumpeptidelabz.com` directly through Resend.
-
-1. Verify a sending subdomain in [Resend](https://resend.com/domains) using the DNS records it provides. Keep the Hostinger mailbox records on the root domain.
-2. In the live Cloudflare Worker's settings, add `RESEND_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` as runtime secrets, and set `SUPABASE_URL` and `FORM_EMAIL_FROM` as runtime variables. Use a sender on the verified domain for `FORM_EMAIL_FROM`.
-3. Deploy through GitHub. Submit a test from the live contact page and confirm it reaches the sales inbox.
+Every form entry is saved in the admin Submissions inbox. After saving, the visitor's browser emails a copy to `sales@premiumpeptidelabz.com` through [Web3Forms](https://web3forms.com) (access key in `src/lib/formsubmit.ts`, managed from the Web3Forms dashboard of that inbox). The Cloudflare Worker cannot send email itself.
